@@ -1,10 +1,14 @@
 export interface ThermostatConfig {
   name: string;
   path: string;
-  boostMinutes?: number;
+  boostSwitch?: boolean;
 }
 
 export function alarmSensorEnabled(value: unknown): boolean {
+  return value !== false;
+}
+
+export function boostSwitchEnabled(value: unknown): boolean {
   return value !== false;
 }
 

@@ -35,7 +35,7 @@
       "default": 60,
       "minimum": 5,
       "maximum": 240,
-      "description": "How long the Boost switch stays on before it turns itself off."
+      "description": "Boost length for a zone with no length saved in the web interface."
     },
     "alarmSensor": {
       "title": "Heating alarm sensor",
@@ -62,12 +62,11 @@
             "default": "/home/sensors/ABCD1234",
             "required": true
           },
-          "boostMinutes": {
-            "title": "Boost Minutes",
-            "type": "integer",
-            "minimum": 5,
-            "maximum": 240,
-            "description": "Overrides the platform value for this thermostat."
+          "boostSwitch": {
+            "title": "Boost switch",
+            "type": "boolean",
+            "default": true,
+            "description": "Adds a switch named after the thermostat plus Boost. The boost length is set in the web interface."
           }
         }
       }
@@ -88,7 +87,7 @@
       "items" : [
         "thermostats[].name",
         "thermostats[].path",
-        "thermostats[].boostMinutes"
+        "thermostats[].boostSwitch"
       ]
     }
   ]

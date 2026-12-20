@@ -17,7 +17,9 @@ SUFFIX=$$
 NETWORK="preflight-${SUFFIX}"
 REDIS_NAME="preflight-redis-${SUFFIX}"
 HB_NAME="preflight-homebridge-${SUFFIX}"
-THERMOSTATS=("Preflight One" "Preflight Two")
+THERMOSTATS=("Preflight One" "Preflight Two" "Preflight Three")
+BOOSTS=("Preflight One Boost" "Preflight Two Boost")
+NO_BOOST="Preflight Three Boost"
 
 WORK=$(mktemp -d)
 cleanup() {
@@ -56,8 +58,9 @@ cat > "${WORK}/storage/config.json" <<CONFIG
             "name": "Hydronic Heating",
             "redis": {"host": "${REDIS_NAME}", "port": 6379},
             "thermostats": [
-                {"name": "${THERMOSTATS[0]}", "path": "/home/sensors/preflight_one"},
-                {"name": "${THERMOSTATS[1]}", "path": "/home/sensors/preflight_two"}
+                {"name": "${THERMOSTATS[0]}", "path": "/home/sensors/preflight_one", "boostSwitch": true},
+                {"name": "${THERMOSTATS[1]}", "path": "/home/sensors/preflight_two"},
+                {"name": "${THERMOSTATS[2]}", "path": "/home/sensors/preflight_three", "boostSwitch": false}
             ]
         }
     ]
@@ -123,7 +126,7 @@ docker stop -t 20 "${HB_NAME}" > /dev/null
 docker logs "${HB_NAME}" > "${WORK}/homebridge.log" 2>&1 || true
 CACHE="${WORK}/storage/accessories/cachedAccessories"
 
-for NAME in "${THERMOSTATS[@]}" "Heating alarm"; do
+for NAME in "${THERMOSTATS[@]}" "${BOOSTS[@]}" "Heating alarm"; do
     if grep -q "\"displayName\":\"${NAME}\"" "${CACHE}" 2> /dev/null; then
         echo "ok: registered ${NAME}"
     else
@@ -131,6 +134,13 @@ for NAME in "${THERMOSTATS[@]}" "Heating alarm"; do
         FAILED=1
     fi
 done
+
+if grep -q "\"displayName\":\"${NO_BOOST}\"" "${CACHE}" 2> /dev/null; then
+    echo "FAIL: ${NO_BOOST} is registered although boostSwitch is false"
+    FAILED=1
+else
+    echo "ok: no Boost accessory for the zone with boostSwitch false"
+fi
 
 if [ "${FAILED}" != 0 ]; then
     echo "homebridge log:"

@@ -1,18 +1,20 @@
 # hb-heating-plugin
 
-Homebridge platform plugin in TypeScript. It exposes each thermostat and a Heating alarm sensor as HomeKit accessories and talks to redis. It is a submodule of `heating-system` and tracks `develop`.
+Homebridge platform plugin in TypeScript. It exposes each thermostat, an optional Boost switch per zone and a Heating alarm sensor as HomeKit accessories and talks to redis. It is a submodule of `heating-system` and tracks `develop`.
 
 ## Layout
 
 - `src/index.ts`: registers the platform.
-- `src/platform.ts`: reads the config, creates or restores one `ThermostatAccessory` per `thermostats[]` item.
-- `src/thermostatAccessory.ts`: Thermostat, Battery and Boost Switch services. Subscribes and writes redis keys under `<path>/`.
+- `src/platform.ts`: reads the config, creates or restores one `ThermostatAccessory` per `thermostats[]` item and one `BoostAccessory` per item whose `boostSwitch` is not false.
+- `src/thermostatAccessory.ts`: Thermostat and Battery services. Subscribes and writes redis keys under `<path>/`. It removes the Switch service that 1.3.1 cached on the accessory.
+- `src/boostAccessory.ts`: the Boost Switch accessory of one zone, named `<zone name> Boost`, with its own redis client and `BoostTimer`.
+- `src/boostPlan.ts`: the accessory UUIDs and `planBoost`, which splits cached and configured zones into create, restore and unregister. The Boost UUID is the zone `path` plus `#boost-switch`. The thermostat UUID stays the zone `path`.
 - `src/lastValues.ts`: `restoreLastValues` reads the stored current temperature, humidity and battery level at startup, so a thermostat shows them before its sensor next reports.
-- `src/boost.ts`: `boostMinutes` lookup and `BoostTimer`, which owns the `<path>/boost` key and its timeout.
+- `src/boost.ts`: `BoostLength` and `BoostTimer`. `BoostLength` reads `heating/boost/settings` with GET at the start of each boost. The zone's `minutes` wins, then the top level `boostMinutes`, then 60. It warns once per distinct problem. `BoostTimer` owns the `<path>/boost` key and its timeout.
 - `src/versionKey.ts`: writes the plugin version to redis at startup.
 - `src/alarm.ts`: `AlarmMonitor` reads `heating/alarm/state` at startup and every 10 seconds. A `time` older than `ALARM_STALE_SECONDS` or one that does not parse counts as active.
 - `src/alarmAccessory.ts`: the Heating alarm ContactSensor, open while the alarm is active. `alarmSensor` in the config turns it off.
-- `config.schema.json` and `src/config.ts`: config for the Homebridge UI and the code. Change both together.
+- `config.schema.json` and `src/config.ts`: config for the Homebridge UI and the code. Change both together. `boostSwitch` per zone defaults to true. A per zone `boostMinutes` in a device config is ignored.
 
 ## Commands
 
@@ -20,7 +22,7 @@ Homebridge platform plugin in TypeScript. It exposes each thermostat and a Heati
 - `npm run build`
 - `npm test`: node:test through ts-node. Tests are `src/*.spec.ts`, which `tsconfig.json` excludes from the build.
 - `deploy/test_scripts.sh`: tests `deploy.sh` and `deploy/switch.sh` against stub `ssh`, `scp` and `rsync`. It never reaches a device.
-- `deploy/preflight.sh`: runs the built plugin in Homebridge 1.1.7 in a `node:14` container against a local redis container.
+- `deploy/preflight.sh`: runs the built plugin in Homebridge 1.1.7 in a `node:14` container against a local redis container. It checks the thermostats, the Boost accessories of the zones with the switch on, and no Boost accessory for a zone with `boostSwitch: false`.
 
 Run lint, build and test before every commit.
 
@@ -42,6 +44,7 @@ The device runs Node 14, npm 6 and Homebridge 1.1.7. The plugin is an `npm link`
 ## Rules
 
 - Redis is the contract with `boiler-relay`, `mqtt-bridge`, `heating-web` and `heating-alarm`. The parent repo lists every key in `docs/redis-contract.md`. Do not rename a key or change a payload here without the matching change in the others.
+- The plugin is the only writer of `<path>/boost` and only reads `heating/boost/settings`. The decision is `docs/adr/0006-boost-in-homekit.md` in the parent repo.
 - The plugin is the only writer of `<path>/boost`. It sets the key with an expiry and a timeout, because an expiry alone never tells HomeKit.
 - Write no code comments.
 - Commit on `develop`. Ask the user before you push or tag. The parent repo takes the new pointer.

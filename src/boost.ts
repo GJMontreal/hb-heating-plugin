@@ -1,56 +1,116 @@
 import { Logger } from 'homebridge';
 import { RedisClient } from 'redis';
 
-import { ThermostatConfig } from './config';
-
 export const DEFAULT_BOOST_MINUTES = 60;
 export const MIN_BOOST_MINUTES = 5;
 export const MAX_BOOST_MINUTES = 240;
 export const EXPIRY_MARGIN_SECONDS = 60;
+
+export const BOOST_SETTINGS_KEY = 'heating/boost/settings';
+
+export type MinutesSource = (done: (minutes: number) => void) => void;
 
 function isValidMinutes(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value)
     && value >= MIN_BOOST_MINUTES && value <= MAX_BOOST_MINUTES;
 }
 
-function checkedMinutes(value: unknown, label: string, log: Logger): number | undefined {
-  if (value === undefined || value === null) {
+const RANGE = `an integer from ${MIN_BOOST_MINUTES} to ${MAX_BOOST_MINUTES}`;
+
+export class BoostLength {
+  constructor(
+    private readonly client: Pick<RedisClient, 'get'>,
+    private readonly path: string,
+    private readonly platformMinutes: unknown,
+    private readonly log: Logger,
+    private readonly warned: Set<string>,
+  ) {}
+
+  read(done: (minutes: number) => void) {
+    this.client.get(BOOST_SETTINGS_KEY, (error, reply) => {
+      done(this.zoneMinutes(error, reply) ?? this.fallbackMinutes());
+    });
+  }
+
+  private zoneMinutes(error: Error | null, reply: string | null): number | undefined {
+    if (error) {
+      return this.warnOnce(`could not read ${BOOST_SETTINGS_KEY}: ${error.message}`);
+    }
+    if (reply === null || reply === undefined) {
+      return this.warnOnce(`${BOOST_SETTINGS_KEY} is not set`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(reply);
+    } catch {
+      return this.warnOnce(`${BOOST_SETTINGS_KEY} is not valid JSON`);
+    }
+    const zones = (parsed as { zones?: unknown } | null)?.zones;
+    if (typeof zones !== 'object' || zones === null) {
+      return this.warnOnce(`${BOOST_SETTINGS_KEY} has no zones object`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(zones, this.path)) {
+      return this.warnOnce(`${BOOST_SETTINGS_KEY} has no entry for ${this.path}`);
+    }
+    const minutes = (zones as Record<string, { minutes?: unknown } | null>)[this.path]?.minutes;
+    if (isValidMinutes(minutes)) {
+      return minutes;
+    }
+    return this.warnOnce(`${BOOST_SETTINGS_KEY} minutes for ${this.path} is ${JSON.stringify(minutes)}, `
+      + `must be ${RANGE}`);
+  }
+
+  private fallbackMinutes(): number {
+    if (this.platformMinutes === undefined || this.platformMinutes === null) {
+      return DEFAULT_BOOST_MINUTES;
+    }
+    if (isValidMinutes(this.platformMinutes)) {
+      return this.platformMinutes;
+    }
+    this.warnOnce(`platform boostMinutes ${JSON.stringify(this.platformMinutes)} must be ${RANGE}`);
+    return DEFAULT_BOOST_MINUTES;
+  }
+
+  private warnOnce(message: string): undefined {
+    if (!this.warned.has(message)) {
+      this.warned.add(message);
+      this.log.warn(message);
+    }
     return undefined;
   }
-  if (isValidMinutes(value)) {
-    return value;
-  }
-  log.warn(`${label} boostMinutes ${JSON.stringify(value)} must be an integer from `
-    + `${MIN_BOOST_MINUTES} to ${MAX_BOOST_MINUTES}`);
-  return undefined;
-}
-
-export function resolveBoostMinutes(thermostat: ThermostatConfig, platformMinutes: unknown, log: Logger): number {
-  return checkedMinutes(thermostat.boostMinutes, `thermostat ${thermostat.name}`, log)
-    ?? checkedMinutes(platformMinutes, 'platform', log)
-    ?? DEFAULT_BOOST_MINUTES;
 }
 
 export class BoostTimer {
   private timeout?: NodeJS.Timeout;
+  private generation = 0;
 
   constructor(
     private readonly client: Pick<RedisClient, 'set' | 'get' | 'pttl'>,
     private readonly key: string,
-    private readonly minutes: number,
+    private readonly minutes: MinutesSource,
     private readonly onExpire: () => void,
     private readonly log: Logger,
   ) {}
 
   start() {
-    const seconds = this.minutes * 60;
-    this.client.set(this.key, 'true', 'EX', seconds + EXPIRY_MARGIN_SECONDS, this.logFailure);
-    this.arm(seconds * 1000);
+    const generation = ++this.generation;
+    this.minutes(minutes => {
+      if (generation === this.generation) {
+        this.begin(minutes);
+      }
+    });
   }
 
   stop() {
+    this.generation++;
     this.disarm();
     this.client.set(this.key, 'false', this.logFailure);
+  }
+
+  private begin(minutes: number) {
+    const seconds = minutes * 60;
+    this.client.set(this.key, 'true', 'EX', seconds + EXPIRY_MARGIN_SECONDS, this.logFailure);
+    this.arm(seconds * 1000);
   }
 
   restore(onRestored: (on: boolean) => void) {
@@ -81,6 +141,7 @@ export class BoostTimer {
   }
 
   dispose() {
+    this.generation++;
     this.disarm();
   }
 

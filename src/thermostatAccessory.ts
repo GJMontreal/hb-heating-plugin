@@ -2,9 +2,9 @@ import { Service, PlatformAccessory, Logger, CharacteristicValue,
   CharacteristicSetCallback, CharacteristicGetCallback } from 'homebridge';
 import { HydronicHeating } from './platform';
 import { RedisConfig } from './config';
+import { removeLegacyBoostService } from './boostPlan';
 import { restoreLastValues } from './lastValues';
 import { deserialize } from 'class-transformer';
-import { BoostTimer } from './boost';
 import { MessageHandler, MessageDispatcher } from './messageHandler';
 import { TemperatureMessage } from './messageTypes';
 import redis = require('redis');
@@ -21,10 +21,8 @@ export class ThermostatAccessory {
   private messageDispatcher: MessageDispatcher;
   private service: Service;
   private batteryService: Service;
-  private boostService: Service;
   private subscriber: RedisClient; 
   private client: RedisClient;
-  private boostTimer: BoostTimer;
   private states = {
     HeatingCoolingState: this.platform.Characteristic.CurrentHeatingCoolingState.OFF,
     TargetHeatingCoolingState: this.platform.Characteristic.CurrentHeatingCoolingState.OFF,
@@ -33,7 +31,6 @@ export class ThermostatAccessory {
     DisplayUnits: this.platform.Characteristic.TemperatureDisplayUnits.CELSIUS,
     CurrentRelativeHumidity: 0,
     CurrentBatteryLevel: 100,
-    BoostMode: false,
   };
 
   //we need to pass in information about the redis server
@@ -42,7 +39,6 @@ export class ThermostatAccessory {
     private readonly accessory: PlatformAccessory,
     public readonly log: Logger, 
     private readonly redisConfig: RedisConfig,
-    boostMinutes: number,
   ) {
     this.messageDispatcher = new MessageDispatcher(this.log);
     try{
@@ -63,8 +59,7 @@ export class ThermostatAccessory {
     this.batteryService = this.accessory.getService(this.platform.Service.BatteryService)
     || this.accessory.addService(this.platform.Service.BatteryService);
 
-    this.boostService = this.accessory.getService(this.platform.Service.Switch) 
-    || this.accessory.addService(this.platform.Service.Switch);
+    removeLegacyBoostService(this.accessory, this.platform.Service.Switch);
 
     // set the service name, this is what is displayed as the default name on the Home app
     // in this example we are using the name we stored in the `accessory.context` in the `discoverDevices` method.
@@ -98,22 +93,8 @@ export class ThermostatAccessory {
     this.batteryService.getCharacteristic(this.platform.Characteristic.BatteryLevel)
       .on('get', this.getCurrentBatteryLevel.bind(this));
 
-    this.boostService.getCharacteristic(this.platform.Characteristic.On)
-      .on('get', this.getBoostMode.bind(this))
-      .on('set', this.setBoostMode.bind(this));
-
-    this.boostTimer = new BoostTimer(
-      this.client,
-      `${this.accessory.context.device.path}/boost`,
-      boostMinutes,
-      () => this.showBoostMode(false),
-      this.log,
-    );
-    this.platform.api.on('shutdown', () => this.boostTimer.dispose());
-
     this.setupRedisSubscriber(this.subscriber);
     this.getLastValues();
-    this.boostTimer.restore(on => this.showBoostMode(on));
   }
 
   getLastValues() {
@@ -304,25 +285,5 @@ export class ThermostatAccessory {
 
   getDisplayUnits(callback: CharacteristicGetCallback) {
     callback(null, this.states.DisplayUnits);
-  }
-  
-  setBoostMode(value: CharacteristicValue, callback: CharacteristicSetCallback) {
-    this.states.BoostMode = value as boolean;
-
-    if (this.states.BoostMode) {
-      this.boostTimer.start();
-    } else {
-      this.boostTimer.stop();
-    }
-    callback(null);
-  }
-
-  showBoostMode(on: boolean) {
-    this.states.BoostMode = on;
-    this.boostService.updateCharacteristic(this.platform.Characteristic.On, on);
-  }
-
-  getBoostMode(callback: CharacteristicGetCallback) {
-    callback(null, this.states.BoostMode);
   }
 }
