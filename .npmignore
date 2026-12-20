@@ -133,3 +133,7 @@ dist
 .yarn/unplugged
 .yarn/build-state.yml
 .pnp.*
+# Deploy tooling
+.backups
+deploy
+deploy.sh

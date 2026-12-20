@@ -34,5 +34,15 @@ The bits circled in red are the ones I've written.
 
 ![software overview](img/software_overview.jpeg)
 ![software](img/ui.jpeg)
+# Deploy
+The device runs Node 14, npm 6 and Homebridge 1.1.7. The plugin is an npm link, so a deploy stages a new folder and moves the link.
+
+1. `deploy/preflight.sh` runs the built plugin in Homebridge 1.1.7 in a `node:14` container with a local redis container. It needs Docker.
+2. `./deploy.sh <user> <host>` builds in `node:14`, backs up `/var/lib/homebridge` and the redis values into `.backups/`, and copies the artifact to `/home/debian/hb-heating-plugin-<version>`. It checks that the `homebridge` user can load it. It restarts nothing.
+3. `deploy/switch.sh <user> <host> new` prints the plan and checks the preconditions. Add `--confirm` to move the link and restart Homebridge. The script moves the link back by itself when Homebridge is not active after the wait.
+4. `deploy/switch.sh <user> <host> rollback --confirm` points the link at `/home/debian/heating` and restarts Homebridge.
+
+`/home/debian/heating` is never modified. `deploy/test_scripts.sh` tests the scripts against stub `ssh` and `scp`.
+
 ### TODO
 Add links to daemon repos
