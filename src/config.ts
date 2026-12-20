@@ -4,6 +4,10 @@ export interface ThermostatConfig {
   boostMinutes?: number;
 }
 
+export function alarmSensorEnabled(value: unknown): boolean {
+  return value !== false;
+}
+
 export interface RedisConfig {
   host: string;
   port: number;

@@ -37,6 +37,12 @@
       "maximum": 240,
       "description": "How long the Boost switch stays on before it turns itself off."
     },
+    "alarmSensor": {
+      "title": "Heating alarm sensor",
+      "type": "boolean",
+      "default": true,
+      "description": "Adds a sensor named Heating alarm that changes state while the heating alarm is active."
+    },
     "thermostats": {
       "type": "array",
       "items": {
@@ -73,6 +79,7 @@
     "redis.host",
     "redis.port",
     "boostMinutes",
+    "alarmSensor",
     {
       "key": "thermostats",
       "type": "array",

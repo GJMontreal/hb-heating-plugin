@@ -2,7 +2,9 @@ import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, 
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import { ThermostatAccessory } from './thermostatAccessory';
-import { RedisConfig, ThermostatConfig} from './config';
+import { RedisConfig, ThermostatConfig, alarmSensorEnabled } from './config';
+import { AlarmAccessory } from './alarmAccessory';
+import { ALARM_STATE_KEY, ALARM_SENSOR_NAME } from './alarm';
 import { resolveBoostMinutes } from './boost';
 import { publishVersion } from './versionKey';
 
@@ -43,6 +45,7 @@ export class HydronicHeating implements DynamicPlatformPlugin {
       publishVersion(this.config.redis as RedisConfig, log);
       // run the method to discover / register your devices as accessories
       this.discoverDevices(this.config.thermostats as [ThermostatConfig], this.config.redis as RedisConfig);
+      this.discoverAlarm(this.config.redis as RedisConfig);
     });
   }
 
@@ -111,5 +114,26 @@ export class HydronicHeating implements DynamicPlatformPlugin {
         this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
       }
     });
+  }
+
+  discoverAlarm(redisConfig: RedisConfig) {
+    const uuid = this.api.hap.uuid.generate(ALARM_STATE_KEY);
+    const existing = this.accessories.find(accessory => accessory.UUID === uuid);
+
+    if (!alarmSensorEnabled(this.config.alarmSensor)) {
+      if (existing) {
+        this.log.info('Removing accessory:', existing.displayName);
+        this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [existing]);
+      }
+      return;
+    }
+
+    if (existing) {
+      new AlarmAccessory(this, existing, redisConfig);
+      return;
+    }
+    const accessory = new this.api.platformAccessory(ALARM_SENSOR_NAME, uuid);
+    new AlarmAccessory(this, accessory, redisConfig);
+    this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
   }
 }
