@@ -7,6 +7,7 @@ Homebridge platform plugin in TypeScript. It exposes each thermostat and a Heati
 - `src/index.ts`: registers the platform.
 - `src/platform.ts`: reads the config, creates or restores one `ThermostatAccessory` per `thermostats[]` item.
 - `src/thermostatAccessory.ts`: Thermostat, Battery and Boost Switch services. Subscribes and writes redis keys under `<path>/`.
+- `src/lastValues.ts`: `restoreLastValues` reads the stored current temperature, humidity and battery level at startup, so a thermostat shows them before its sensor next reports.
 - `src/boost.ts`: `boostMinutes` lookup and `BoostTimer`, which owns the `<path>/boost` key and its timeout.
 - `src/versionKey.ts`: writes the plugin version to redis at startup.
 - `src/alarm.ts`: `AlarmMonitor` reads `heating/alarm/state` at startup and every 10 seconds. A `time` older than `ALARM_STALE_SECONDS` or one that does not parse counts as active.
@@ -29,7 +30,7 @@ One semantic version for this plugin, in `package.json`. `src/versionKey.ts` pub
 
 ## Deploy
 
-The device runs Node 14, npm 6 and Homebridge 1.1.7. The plugin is an `npm link` at `/usr/lib/node_modules/homebridge-hydronic-heating`. The deploy stages a new folder beside the old one and moves the link.
+The device runs Node 14, npm 6 and Homebridge 1.1.7. The plugin is an `npm link` at `/usr/lib/node_modules/homebridge-central-heating`. Homebridge loads the first of three links to the same plugin name and skips the others, and this is the one it finds first. The deploy stages a new folder beside the old one and moves the link.
 
 1. Run lint, build and test, then `deploy/preflight.sh`.
 2. `./deploy.sh <user> <host>` builds in `node:14` with npm 6, backs up `/var/lib/homebridge` and the redis values into `.backups/`, copies the artifact to `/home/debian/hb-heating-plugin-<version>` and loads it once as the `homebridge` user. It restarts nothing.

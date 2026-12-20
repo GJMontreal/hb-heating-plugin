@@ -2,7 +2,7 @@ import { Service, PlatformAccessory, Logger, CharacteristicValue,
   CharacteristicSetCallback, CharacteristicGetCallback } from 'homebridge';
 import { HydronicHeating } from './platform';
 import { RedisConfig } from './config';
-
+import { restoreLastValues } from './lastValues';
 import { deserialize } from 'class-transformer';
 import { BoostTimer } from './boost';
 import { MessageHandler, MessageDispatcher } from './messageHandler';
@@ -133,6 +133,12 @@ export class ThermostatAccessory {
     this.client.get(channel, (err, reply)=>{
       this.handleHeatingCoolingState('', reply);
     });
+
+    restoreLastValues(this.client, path, {
+      current_temperature: reply => this.handleCurrentTemperature('', reply),
+      current_relative_humidity: reply => this.handleCurrentRelativeHumidity('', reply),
+      current_battery_level: reply => this.handleCurrentBatteryLevel('', reply),
+    }, this.log);
   }
 
   setupRedisSubscriber(subscriber: RedisClient) {
