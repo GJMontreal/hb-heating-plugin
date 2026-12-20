@@ -35,7 +35,7 @@
       "default": 60,
       "minimum": 5,
       "maximum": 240,
-      "description": "Boost length for a zone with no length saved in the web interface."
+      "description": "Boost length in minutes. It is used only when no default is saved in the web interface."
     },
     "alarmSensor": {
       "title": "Heating alarm sensor",

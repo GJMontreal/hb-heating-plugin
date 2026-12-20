@@ -37,7 +37,7 @@ The bits circled in red are the ones I've written.
 # Boost
 Each zone has an optional Boost switch accessory named after the thermostat without a trailing "Thermostat", plus Boost, so "Bedroom Thermostat" gets "Bedroom Boost". A zone turns it off with `"boostSwitch": false` in its `thermostats[]` item. The thermostat accessory has no Boost service.
 
-The boost length of a zone comes from the web interface through the redis key `heating/boost/settings`. The plugin reads it each time a boost starts. A zone with no saved length uses the top level `boostMinutes` of the plugin config, which defaults to 60. A change applies to the next boost.
+The boost length of a zone comes from the web interface through the redis key `heating/boost/settings`. The plugin reads it each time a boost starts. A zone with no saved length uses the default saved in the web interface. With no saved default, the plugin uses the top level `boostMinutes` of the plugin config, which defaults to 60. A change applies to the next boost.
 
 After an upgrade from 1.3.1 the Home app shows no Boost control on the thermostats until you add the new switches to a room. Automations that used the old control need rebuilding.
 

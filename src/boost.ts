@@ -15,6 +15,8 @@ function isValidMinutes(value: unknown): value is number {
     && value >= MIN_BOOST_MINUTES && value <= MAX_BOOST_MINUTES;
 }
 
+type Settings = { zones?: unknown; default_minutes?: unknown };
+
 const RANGE = `an integer from ${MIN_BOOST_MINUTES} to ${MAX_BOOST_MINUTES}`;
 
 export class BoostLength {
@@ -28,11 +30,12 @@ export class BoostLength {
 
   read(done: (minutes: number) => void) {
     this.client.get(BOOST_SETTINGS_KEY, (error, reply) => {
-      done(this.zoneMinutes(error, reply) ?? this.fallbackMinutes());
+      const settings = this.settings(error, reply);
+      done(this.zoneMinutes(settings) ?? this.defaultMinutes(settings) ?? this.fallbackMinutes());
     });
   }
 
-  private zoneMinutes(error: Error | null, reply: string | null): number | undefined {
+  private settings(error: Error | null, reply: string | null): Settings | undefined {
     if (error) {
       return this.warnOnce(`could not read ${BOOST_SETTINGS_KEY}: ${error.message}`);
     }
@@ -46,7 +49,17 @@ export class BoostLength {
     } catch {
       return this.warnOnce(`${BOOST_SETTINGS_KEY} is not valid JSON`);
     }
-    const zones = (parsed as { zones?: unknown } | null)?.zones;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return this.warnOnce(`${BOOST_SETTINGS_KEY} has no zones object`);
+    }
+    return parsed as Settings;
+  }
+
+  private zoneMinutes(settings: Settings | undefined): number | undefined {
+    if (settings === undefined) {
+      return undefined;
+    }
+    const zones = settings.zones;
     if (typeof zones !== 'object' || zones === null) {
       return this.warnOnce(`${BOOST_SETTINGS_KEY} has no zones object`);
     }
@@ -60,6 +73,21 @@ export class BoostLength {
     }
     return this.warnOnce(`${BOOST_SETTINGS_KEY} minutes for ${this.path} is ${JSON.stringify(minutes)}, `
       + `must be ${RANGE}`);
+  }
+
+  private defaultMinutes(settings: Settings | undefined): number | undefined {
+    if (settings === undefined) {
+      return undefined;
+    }
+    const minutes = settings.default_minutes;
+    if (minutes === undefined) {
+      this.log.debug(`${BOOST_SETTINGS_KEY} has no default_minutes`);
+      return undefined;
+    }
+    if (isValidMinutes(minutes)) {
+      return minutes;
+    }
+    return this.warnOnce(`${BOOST_SETTINGS_KEY} default_minutes is ${JSON.stringify(minutes)}, must be ${RANGE}`);
   }
 
   private fallbackMinutes(): number {

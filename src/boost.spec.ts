@@ -38,8 +38,8 @@ function settingsClient(reply: string | null, error: Error | null = null) {
   };
 }
 
-function settings(zones: unknown) {
-  return JSON.stringify({ zones });
+function settings(zones: unknown, defaultMinutes?: unknown) {
+  return JSON.stringify({ default_minutes: defaultMinutes, zones });
 }
 
 function readLength(client: ReturnType<typeof settingsClient>, platform: unknown, log: ReturnType<typeof fakeLog>,
@@ -112,7 +112,7 @@ describe('BoostLength', () => {
     const log = fakeLog();
     assert.strictEqual(readLength(settingsClient(settings({ '/other': { minutes: 30 } })), 90, log), 90);
     assert.strictEqual(log.warnings.length, 0);
-    assert.strictEqual(log.debugs.length, 1);
+    assert.ok(log.debugs.some(message => /no entry for/.test(message)));
   });
 
   for (const bad of [4, 241, 30.5, '30', null, 0, -10, undefined]) {
@@ -144,11 +144,68 @@ describe('BoostLength', () => {
     assert.strictEqual(log.warnings.length, 2);
   });
 
+  it('uses the zone minutes before the saved default', () => {
+    const log = fakeLog();
+    assert.strictEqual(readLength(settingsClient(settings({ '/den': { minutes: 30 } }, 45)), 90, log), 30);
+    assert.deepStrictEqual(log.warnings, []);
+  });
+
+  it('uses the saved default before the platform value', () => {
+    const log = fakeLog();
+    assert.strictEqual(readLength(settingsClient(settings({ '/other': { minutes: 30 } }, 45)), 90, log), 45);
+    assert.strictEqual(readLength(settingsClient(settings({}, 45)), 90, log), 45);
+    assert.deepStrictEqual(log.warnings, []);
+  });
+
+  it('uses the platform value before 60', () => {
+    assert.strictEqual(readLength(settingsClient(settings({})), 90, fakeLog()), 90);
+  });
+
+  it('uses 60 last', () => {
+    assert.strictEqual(readLength(settingsClient(settings({})), undefined, fakeLog()), 60);
+  });
+
+  it('uses the saved default when the zone minutes are invalid', () => {
+    const log = fakeLog();
+    assert.strictEqual(readLength(settingsClient(settings({ '/den': { minutes: 4 } }, 45)), 90, log), 45);
+    assert.strictEqual(log.warnings.length, 1);
+  });
+
+  for (const bad of [4, 241, 30.5, '30', null, 0, -10]) {
+    it(`falls through on default_minutes ${String(bad)} with one warning`, () => {
+      const log = fakeLog();
+      const warned = new Set<string>();
+      const client = settingsClient(settings({}, bad));
+      assert.strictEqual(readLength(client, 90, log, warned), 90);
+      assert.strictEqual(readLength(client, 90, log, warned), 90);
+      assert.strictEqual(readLength(client, 90, log, warned, '/hall'), 90);
+      assert.strictEqual(log.warnings.length, 1);
+      assert.match(log.warnings[0], /default_minutes/);
+    });
+  }
+
+  it('does not warn when default_minutes is absent', () => {
+    const log = fakeLog();
+    const client = settingsClient(JSON.stringify({ zones: { '/den': { minutes: 30 }, '/hall': {} } }));
+    assert.strictEqual(readLength(client, 90, log, new Set(), '/den'), 30);
+    assert.strictEqual(readLength(settingsClient(JSON.stringify({ zones: {} })), 90, log), 90);
+    assert.deepStrictEqual(log.warnings, []);
+  });
+
+  it('resolves a settings file written before default_minutes existed', () => {
+    const log = fakeLog();
+    const old = JSON.stringify({ zones: { '/den': { minutes: 30 } } });
+    assert.strictEqual(readLength(settingsClient(old), 90, log), 30);
+    assert.strictEqual(readLength(settingsClient(old), 90, log, new Set(), '/hall'), 90);
+    assert.strictEqual(readLength(settingsClient(old), undefined, log, new Set(), '/hall'), 60);
+    assert.deepStrictEqual(log.warnings, []);
+  });
+
   it('ignores a zone entry named like an object property', () => {
     const log = fakeLog();
     assert.strictEqual(readLength(settingsClient(settings({})), 90, log, new Set(), 'constructor'), 90);
     assert.strictEqual(log.warnings.length, 0);
-    assert.strictEqual(log.debugs.length, 1);
+    assert.ok(log.debugs.some(message => /no entry for/.test(message)));
   });
 });
 

@@ -10,7 +10,7 @@ Homebridge platform plugin in TypeScript. It exposes each thermostat, an optiona
 - `src/boostAccessory.ts`: the Boost Switch accessory of one zone, named from the zone name with a trailing "Thermostat" dropped and Boost added, with its own redis client and `BoostTimer`.
 - `src/boostPlan.ts`: the accessory UUIDs and `planBoost`, which splits cached and configured zones into create, restore and unregister. The Boost UUID is the zone `path` plus `#boost-switch`. The thermostat UUID stays the zone `path`.
 - `src/lastValues.ts`: `restoreLastValues` reads the stored current temperature, humidity and battery level at startup, so a thermostat shows them before its sensor next reports.
-- `src/boost.ts`: `BoostLength` and `BoostTimer`. `BoostLength` reads `heating/boost/settings` with GET at the start of each boost. The zone's `minutes` wins, then the top level `boostMinutes`, then 60. It warns once per distinct problem. `BoostTimer` owns the `<path>/boost` key and its timeout.
+- `src/boost.ts`: `BoostLength` and `BoostTimer`. `BoostLength` reads `heating/boost/settings` with GET at the start of each boost. The zone's `minutes` wins, then the top level `default_minutes`, then the platform `boostMinutes`, then 60. A value counts only if it is an integer from 5 to 240. It warns once per distinct problem. `BoostTimer` owns the `<path>/boost` key and its timeout.
 - `src/versionKey.ts`: writes the plugin version to redis at startup.
 - `src/alarm.ts`: `AlarmMonitor` reads `heating/alarm/state` at startup and every 10 seconds. A `time` older than `ALARM_STALE_SECONDS` or one that does not parse counts as active.
 - `src/alarmAccessory.ts`: the Heating alarm ContactSensor, open while the alarm is active. `alarmSensor` in the config turns it off.
