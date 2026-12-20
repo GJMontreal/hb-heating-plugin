@@ -7,7 +7,8 @@ const KEY = '/home/sensors/ABCD1234/boost';
 
 function fakeLog() {
   const warnings: string[] = [];
-  return { warn: (message: string) => warnings.push(message), warnings };
+  const debugs: string[] = [];
+  return { warn: (message: string) => warnings.push(message), debug: (message: string) => debugs.push(message), warnings, debugs };
 }
 
 function fakeClient(stored: { value: string | null; ttl: number } = { value: null, ttl: -2 }) {
@@ -75,10 +76,11 @@ describe('BoostLength', () => {
     assert.strictEqual(client.state.reads.length, 2);
   });
 
-  it('uses the platform value and warns when the key is missing', () => {
+  it('uses the platform value without a warning when the key is missing', () => {
     const log = fakeLog();
     assert.strictEqual(readLength(settingsClient(null), 90, log), 90);
-    assert.strictEqual(log.warnings.length, 1);
+    assert.strictEqual(log.warnings.length, 0);
+    assert.strictEqual(log.debugs.length, 1);
   });
 
   it('uses the default without any value', () => {
@@ -109,7 +111,8 @@ describe('BoostLength', () => {
   it('falls back when the zone has no entry', () => {
     const log = fakeLog();
     assert.strictEqual(readLength(settingsClient(settings({ '/other': { minutes: 30 } })), 90, log), 90);
-    assert.strictEqual(log.warnings.length, 1);
+    assert.strictEqual(log.warnings.length, 0);
+    assert.strictEqual(log.debugs.length, 1);
   });
 
   for (const bad of [4, 241, 30.5, '30', null, 0, -10, undefined]) {
@@ -124,18 +127,18 @@ describe('BoostLength', () => {
   it('falls back to the default and warns when the platform value is invalid', () => {
     const log = fakeLog();
     assert.strictEqual(readLength(settingsClient(null), 999, log), 60);
-    assert.strictEqual(log.warnings.length, 2);
+    assert.strictEqual(log.warnings.length, 1);
   });
 
   it('warns once per distinct problem across boosts and zones', () => {
     const log = fakeLog();
     const warned = new Set<string>();
-    const client = settingsClient(null);
+    const client = settingsClient('{nope');
     readLength(client, 90, log, warned, '/den');
     readLength(client, 90, log, warned, '/den');
     readLength(client, 90, log, warned, '/hall');
     assert.strictEqual(log.warnings.length, 1);
-    client.state.reply = '{nope';
+    client.state.reply = '[]';
     readLength(client, 90, log, warned, '/den');
     readLength(client, 90, log, warned, '/den');
     assert.strictEqual(log.warnings.length, 2);
@@ -144,7 +147,8 @@ describe('BoostLength', () => {
   it('ignores a zone entry named like an object property', () => {
     const log = fakeLog();
     assert.strictEqual(readLength(settingsClient(settings({})), 90, log, new Set(), 'constructor'), 90);
-    assert.strictEqual(log.warnings.length, 1);
+    assert.strictEqual(log.warnings.length, 0);
+    assert.strictEqual(log.debugs.length, 1);
   });
 });
 

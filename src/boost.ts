@@ -37,7 +37,8 @@ export class BoostLength {
       return this.warnOnce(`could not read ${BOOST_SETTINGS_KEY}: ${error.message}`);
     }
     if (reply === null || reply === undefined) {
-      return this.warnOnce(`${BOOST_SETTINGS_KEY} is not set`);
+      this.log.debug(`${BOOST_SETTINGS_KEY} is not set`);
+      return undefined;
     }
     let parsed: unknown;
     try {
@@ -50,7 +51,8 @@ export class BoostLength {
       return this.warnOnce(`${BOOST_SETTINGS_KEY} has no zones object`);
     }
     if (!Object.prototype.hasOwnProperty.call(zones, this.path)) {
-      return this.warnOnce(`${BOOST_SETTINGS_KEY} has no entry for ${this.path}`);
+      this.log.debug(`${BOOST_SETTINGS_KEY} has no entry for ${this.path}`);
+      return undefined;
     }
     const minutes = (zones as Record<string, { minutes?: unknown } | null>)[this.path]?.minutes;
     if (isValidMinutes(minutes)) {
