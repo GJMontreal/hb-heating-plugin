@@ -7,7 +7,7 @@ Homebridge platform plugin in TypeScript. It exposes each thermostat, an optiona
 - `src/index.ts`: registers the platform.
 - `src/platform.ts`: reads the config, creates or restores one `ThermostatAccessory` per `thermostats[]` item and one `BoostAccessory` per item whose `boostSwitch` is not false.
 - `src/thermostatAccessory.ts`: Thermostat and Battery services. Subscribes and writes redis keys under `<path>/`. It removes the Switch service that 1.3.1 cached on the accessory.
-- `src/boostAccessory.ts`: the Boost Switch accessory of one zone, named `<zone name> Boost`, with its own redis client and `BoostTimer`.
+- `src/boostAccessory.ts`: the Boost Switch accessory of one zone, named from the zone name with a trailing "Thermostat" dropped and Boost added, with its own redis client and `BoostTimer`.
 - `src/boostPlan.ts`: the accessory UUIDs and `planBoost`, which splits cached and configured zones into create, restore and unregister. The Boost UUID is the zone `path` plus `#boost-switch`. The thermostat UUID stays the zone `path`.
 - `src/lastValues.ts`: `restoreLastValues` reads the stored current temperature, humidity and battery level at startup, so a thermostat shows them before its sensor next reports.
 - `src/boost.ts`: `BoostLength` and `BoostTimer`. `BoostLength` reads `heating/boost/settings` with GET at the start of each boost. The zone's `minutes` wins, then the top level `boostMinutes`, then 60. It warns once per distinct problem. `BoostTimer` owns the `<path>/boost` key and its timeout.

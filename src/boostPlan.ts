@@ -1,6 +1,12 @@
 import { ThermostatConfig, boostSwitchEnabled } from './config';
 
 export const BOOST_UUID_SUFFIX = '#boost-switch';
+export const BOOST_NAME_SUFFIX = 'Boost';
+
+export function boostName(zoneName: string): string {
+  const base = zoneName.replace(/\s+thermostat\s*$/i, '').trim();
+  return `${base || zoneName.trim()} ${BOOST_NAME_SUFFIX}`;
+}
 
 export interface CachedAccessory {
   UUID: string;

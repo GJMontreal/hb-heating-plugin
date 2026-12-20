@@ -35,7 +35,7 @@ The bits circled in red are the ones I've written.
 ![software overview](img/software_overview.jpeg)
 ![software](img/ui.jpeg)
 # Boost
-Each zone has an optional Boost switch accessory named after the thermostat plus Boost. A zone turns it off with `"boostSwitch": false` in its `thermostats[]` item. The thermostat accessory has no Boost service.
+Each zone has an optional Boost switch accessory named after the thermostat without a trailing "Thermostat", plus Boost, so "Bedroom Thermostat" gets "Bedroom Boost". A zone turns it off with `"boostSwitch": false` in its `thermostats[]` item. The thermostat accessory has no Boost service.
 
 The boost length of a zone comes from the web interface through the redis key `heating/boost/settings`. The plugin reads it each time a boost starts. A zone with no saved length uses the top level `boostMinutes` of the plugin config, which defaults to 60. A change applies to the next boost.
 

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert = require('node:assert');
 import { uuid } from 'hap-nodejs';
 
-import { planBoost, removeLegacyBoostService, thermostatUuid, boostUuid, CachedAccessory } from './boostPlan';
+import { boostName, planBoost, removeLegacyBoostService, thermostatUuid, boostUuid, CachedAccessory } from './boostPlan';
 import { boostSwitchEnabled } from './config';
 
 const generate = (seed: string) => uuid.generate(seed);
@@ -106,5 +106,24 @@ describe('removeLegacyBoostService', () => {
     const accessory = { getService: () => undefined, removeService: (service: unknown) => removed.push(service) };
     assert.strictEqual(removeLegacyBoostService(accessory, SWITCH), false);
     assert.deepStrictEqual(removed, []);
+  });
+});
+
+describe('boostName', () => {
+  it('drops a trailing Thermostat and adds Boost', () => {
+    assert.strictEqual(boostName('Bedroom Thermostat'), 'Bedroom Boost');
+    assert.strictEqual(boostName('Back Room thermostat '), 'Back Room Boost');
+  });
+
+  it('keeps a name that has no Thermostat suffix', () => {
+    assert.strictEqual(boostName('Stairwell'), 'Stairwell Boost');
+  });
+
+  it('keeps a name that is only Thermostat', () => {
+    assert.strictEqual(boostName('Thermostat'), 'Thermostat Boost');
+  });
+
+  it('keeps Thermostat in the middle of a name', () => {
+    assert.strictEqual(boostName('Thermostat Hall'), 'Thermostat Hall Boost');
   });
 });

@@ -5,8 +5,8 @@ import { ThermostatAccessory } from './thermostatAccessory';
 import { RedisConfig, ThermostatConfig, alarmSensorEnabled } from './config';
 import { AlarmAccessory } from './alarmAccessory';
 import { ALARM_STATE_KEY, ALARM_SENSOR_NAME } from './alarm';
-import { BoostAccessory, BOOST_NAME_SUFFIX } from './boostAccessory';
-import { planBoost, thermostatUuid } from './boostPlan';
+import { BoostAccessory } from './boostAccessory';
+import { boostName, planBoost, thermostatUuid } from './boostPlan';
 import { publishVersion } from './versionKey';
 
 // import { platform } from 'os';
@@ -129,10 +129,11 @@ export class HydronicHeating implements DynamicPlatformPlugin {
     plan.restore.forEach(({ zone, accessory }) => {
       this.log.info('Restoring existing accessory from cache:', accessory.displayName);
       new BoostAccessory(this, accessory, zone, redisConfig, this.config.boostMinutes, warned);
+      this.api.updatePlatformAccessories([accessory]);
     });
 
     plan.create.forEach(({ zone, uuid }) => {
-      const name = `${zone.name} ${BOOST_NAME_SUFFIX}`;
+      const name = boostName(zone.name);
       this.log.info('Adding new accessory:', name);
       const accessory = new this.api.platformAccessory(name, uuid);
       accessory.context.boostFor = zone.path;
