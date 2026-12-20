@@ -24,7 +24,7 @@ fi
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REMOTE="${REMOTE_USER}@${REMOTE_HOST}"
-LINK=/usr/lib/node_modules/homebridge-hydronic-heating
+LINK=/usr/lib/node_modules/homebridge-central-heating
 ROLLBACK_DIR=/home/debian/heating
 SERVICE=homebridge
 REQUIRED_UNITS=(homebridge boiler_relay_v2 heating_alarm)
