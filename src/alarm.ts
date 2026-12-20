@@ -3,15 +3,29 @@ import { RedisClient } from 'redis';
 
 export const ALARM_STATE_KEY = 'heating/alarm/state';
 export const ALARM_POLL_MILLISECONDS = 10_000;
+export const ALARM_STALE_SECONDS = 60;
 export const ALARM_SENSOR_NAME = 'Heating alarm';
 
-export function parseAlarmActive(raw: string | null): boolean | undefined {
+const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+function isStale(time: unknown, nowMilliseconds: number): boolean {
+  if (typeof time !== 'string' || !UTC_TIME.test(time)) {
+    return true;
+  }
+  const written = Date.parse(time);
+  return Number.isNaN(written) || nowMilliseconds - written > ALARM_STALE_SECONDS * 1000;
+}
+
+export function parseAlarmActive(raw: string | null, nowMilliseconds: number): boolean | undefined {
   if (raw === null) {
     return undefined;
   }
   try {
-    const active = JSON.parse(raw)?.active;
-    return typeof active === 'boolean' ? active : undefined;
+    const state = JSON.parse(raw);
+    if (typeof state?.active !== 'boolean') {
+      return undefined;
+    }
+    return state.active || isStale(state.time, nowMilliseconds);
   } catch (error) {
     return undefined;
   }
@@ -27,6 +41,7 @@ export class AlarmMonitor {
     private readonly onChange: (active: boolean) => void,
     private readonly log: Logger,
     private readonly intervalMilliseconds: number = ALARM_POLL_MILLISECONDS,
+    private readonly now: () => number = Date.now,
   ) {}
 
   start() {
@@ -47,7 +62,7 @@ export class AlarmMonitor {
         this.warnOnce(`${ALARM_STATE_KEY} not read: ${error}`);
         return;
       }
-      const active = parseAlarmActive(reply);
+      const active = parseAlarmActive(reply, this.now());
       if (active === undefined) {
         this.warnOnce(`${ALARM_STATE_KEY} is missing or has no boolean active, showing clear`);
         this.show(false);
